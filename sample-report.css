@@ -64,9 +64,6 @@
 .sample-report .page2-start .topbar {
   margin: 22px -22px 16px;
 }
-body.clean .draft-only {
-  display: none;
-}
 .sample-report header.brand {
   display: flex;
   justify-content: space-between;
@@ -273,7 +270,7 @@ body.clean .draft-only {
   .site-footer,
   .skip,
   .print-bar { display: none !important; }
-  html, body.clean {
+  html, body {
     margin: 0;
     padding: 0;
     background: #fff;
