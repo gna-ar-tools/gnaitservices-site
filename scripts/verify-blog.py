@@ -126,6 +126,102 @@ def check_forbidden(html: str, path: str, errors: list[str], article: bool) -> N
             fail(errors, f"{path}: review described as scan/test")
 
 
+def jpeg_size(path: Path) -> tuple[int, int]:
+    data = path.read_bytes()
+    if data[:2] != b"\xff\xd8":
+        raise ValueError(f"{path} is not a JPEG")
+    i = 2
+    while i < len(data) - 8:
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        marker = data[i + 1]
+        if marker in {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}:
+            height = int.from_bytes(data[i + 5 : i + 7], "big")
+            width = int.from_bytes(data[i + 7 : i + 9], "big")
+            return width, height
+        if marker in {0xD8, 0xD9, 0x01} or 0xD0 <= marker <= 0xD7:
+            i += 2
+            continue
+        seglen = int.from_bytes(data[i + 2 : i + 4], "big")
+        i += 2 + seglen
+    raise ValueError(f"{path}: JPEG size not found")
+
+
+def img_tags(html: str) -> list[dict[str, str]]:
+    tags = []
+    for raw in re.findall(r"<img\b[^>]*>", html, re.I):
+        attrs = dict(re.findall(r'([a-zA-Z0-9:_-]+)="([^"]*)"', raw))
+        tags.append(attrs)
+    return tags
+
+
+def check_article_images(index_html: str, errors: list[str]) -> None:
+    if 'property="og:image" content="https://www.gnaitservices.com/og-image.png"' not in index_html:
+        fail(errors, "/blog: index og:image should stay the site default")
+    if 'name="twitter:image" content="https://www.gnaitservices.com/og-image.png"' not in index_html:
+        fail(errors, "/blog: index twitter:image should stay the site default")
+
+    for slug in ARTICLES:
+        rel = f"/blog/images/{slug}.jpg"
+        abs_url = f"{HOST}{rel}"
+        image_path = ROOT / "blog" / "images" / f"{slug}.jpg"
+        if not image_path.is_file():
+            fail(errors, f"missing image {rel}")
+            continue
+        try:
+            width, height = jpeg_size(image_path)
+        except ValueError as exc:
+            fail(errors, str(exc))
+            continue
+        if (width, height) != (1200, 630):
+            fail(errors, f"{rel}: expected 1200x630, got {width}x{height}")
+
+        card_imgs = [
+            img
+            for img in img_tags(index_html)
+            if img.get("src") == rel
+        ]
+        if not card_imgs:
+            fail(errors, f"/blog: missing card thumbnail {rel}")
+        else:
+            img = card_imgs[0]
+            if img.get("width") != "1200" or img.get("height") != "630":
+                fail(errors, f"/blog: card thumbnail {rel} missing 1200x630 dimensions")
+            if not img.get("alt", "").strip():
+                fail(errors, f"/blog: card thumbnail {rel} missing alt text")
+
+        path = f"/blog/{slug}"
+        html = (ROOT / "blog" / f"{slug}.html").read_text()
+        header = re.search(r"<header>(.*?)</header>", html, re.S)
+        if not header:
+            fail(errors, f"{path}: missing article header")
+        else:
+            header_imgs = [img for img in img_tags(header.group(1)) if img.get("src") == rel]
+            if not header_imgs:
+                fail(errors, f"{path}: missing header image {rel}")
+            else:
+                img = header_imgs[0]
+                if img.get("width") != "1200" or img.get("height") != "630":
+                    fail(errors, f"{path}: header image missing 1200x630 dimensions")
+                if not img.get("alt", "").strip():
+                    fail(errors, f"{path}: header image missing alt text")
+        if f'property="og:image" content="{abs_url}"' not in html:
+            fail(errors, f"{path}: og:image is not {abs_url}")
+        if 'property="og:image:width" content="1200"' not in html:
+            fail(errors, f"{path}: og:image:width is not 1200")
+        if 'property="og:image:height" content="630"' not in html:
+            fail(errors, f"{path}: og:image:height is not 630")
+        alt_match = re.search(r'property="og:image:alt" content="([^"]+)"', html)
+        if not alt_match or not alt_match.group(1).strip():
+            fail(errors, f"{path}: og:image:alt missing")
+        if f'name="twitter:image" content="{abs_url}"' not in html:
+            fail(errors, f"{path}: twitter:image is not {abs_url}")
+        ld_blocks = json_ld_blocks(html)
+        if ld_blocks and ld_blocks[0].get("image") != abs_url:
+            fail(errors, f"{path}: JSON-LD image is not {abs_url}")
+
+
 def check_internal_links(html: str, path: str, errors: list[str]) -> None:
     ids = set(re.findall(r'\sid="([^"]+)"', html))
     for href in re.findall(r'href="([^"]+)"', html):
@@ -158,6 +254,7 @@ def main() -> int:
     check_page_meta(index_html, "/blog", errors)
     check_forbidden(index_html, "/blog", errors, article=False)
     check_internal_links(index_html, "/blog", errors)
+    check_article_images(index_html, errors)
     index_ld = json_ld_blocks(index_html)
     if not index_ld:
         fail(errors, "/blog: missing JSON-LD")
@@ -214,6 +311,11 @@ def main() -> int:
             fail(errors, f"{path}: missing $149 Security Review CTA")
         if "$497" not in html or "$1,997" not in html:
             fail(errors, f"{path}: missing next-step services")
+        if slug == "small-business-security-review":
+            if 'href="/sample-report">/sample-report</a>' in html:
+                fail(errors, f"{path}: sample report link still uses the raw path as link text")
+            if 'href="/sample-report">sample Security Review report</a>' not in html:
+                fail(errors, f"{path}: missing sample Security Review report link text")
 
     sitemap = (ROOT / "sitemap.xml").read_text()
     for loc in ["/blog"] + [f"/blog/{s}" for s in ARTICLES]:
