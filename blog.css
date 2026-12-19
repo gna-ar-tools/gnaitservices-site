@@ -1,0 +1,93 @@
+/* Blog layout. Colors, type, and spacing follow styles.css. */
+.blog-hero{padding:56px 0 28px;background:linear-gradient(180deg,#f3f7fd,#fff)}
+.blog-hero h1{max-width:18ch}
+.blog-hero .lead{margin:0}
+.blog-list{display:grid;gap:20px;margin:8px 0 72px}
+.blog-card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:26px}
+.blog-card h2{font-size:clamp(1.25rem,2.6vw,1.55rem);margin-bottom:.4em}
+.blog-card h2 a{color:var(--navy);text-decoration:none}
+.blog-card h2 a:hover{color:var(--blue)}
+.blog-card p{margin:0 0 12px;color:var(--muted)}
+.blog-card .meta,.article-meta{color:var(--muted);font-size:.95rem;margin:0 0 12px}
+.blog-card .text-link{display:inline-block;margin-top:4px}
+
+.article-page{padding:40px 0 72px}
+.article-layout{display:grid;gap:28px;grid-template-columns:minmax(0,1fr);justify-content:center}
+.blog-article{display:grid;gap:28px;grid-template-columns:minmax(0,1fr);max-width:70ch;margin:0 auto}
+.blog-article [id]{scroll-margin-top:160px}
+@media(min-width:980px){
+  .blog-article{
+    grid-template-columns:220px minmax(0,70ch);
+    grid-template-areas:
+      "toc header"
+      "toc body"
+      "toc bio"
+      "toc cta"
+      "toc related";
+    align-items:start;
+    gap:28px 40px;
+    max-width:none
+  }
+  .blog-article:has(.ftc-banner:not([hidden])){
+    grid-template-areas:
+      "toc ftc"
+      "toc header"
+      "toc body"
+      "toc bio"
+      "toc cta"
+      "toc related"
+  }
+  .blog-article > .ftc-banner{grid-area:ftc}
+  .blog-article > header{grid-area:header}
+  .blog-article > .article-body{grid-area:body}
+  .blog-article > .author-bio{grid-area:bio}
+  .blog-article > .end-cta{grid-area:cta}
+  .blog-article > .related{grid-area:related}
+  .article-toc{grid-area:toc;align-self:start;position:sticky;top:112px;max-height:calc(100vh - 130px);overflow:auto}
+  .blog-article [id]{scroll-margin-top:112px}
+}
+.article-toc{background:var(--alt);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.article-toc h2{font-size:1rem;margin:0 0 10px}
+.article-toc ol{margin:0;padding-left:1.15em}
+.article-toc li{margin:7px 0}
+.article-toc a{color:var(--ink);text-decoration:none;font-size:.95rem}
+.article-toc a:hover{color:var(--blue);text-decoration:underline}
+
+.article-body{max-width:70ch}
+.article-body h1{font-size:clamp(1.8rem,4vw,2.45rem)}
+.article-body h2{font-size:clamp(1.28rem,2.8vw,1.55rem);margin-top:2em}
+.article-body h3{font-size:1.12rem;margin-top:1.4em}
+.article-body p,.article-body li{color:#333d4b}
+.article-body p{margin:0 0 1em}
+.article-body ul,.article-body ol{margin:0 0 1.1em;padding-left:1.25em}
+.article-body li{margin:0 0 .45em}
+.article-body .checklist{list-style:none;padding:0}
+.article-body .checklist li{padding-left:30px;position:relative;margin:10px 0}
+.article-body .checklist li::before{content:"\2713";position:absolute;left:0;top:0;color:var(--blue);font-weight:800}
+.byline{font-weight:600;color:var(--navy);margin:0 0 6px}
+.scenario-note{background:var(--alt);border-left:3px solid var(--sky);padding:14px 16px;border-radius:0 10px 10px 0;margin:0 0 1.1em}
+.scenario-note p:last-child{margin:0}
+
+.soft-cta,.end-cta,.author-bio,.ftc-banner{border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;margin:28px 0}
+.soft-cta{background:#eaf2fd}
+.end-cta{background:var(--alt)}
+.author-bio{background:#fff}
+.ftc-banner{background:var(--warn);border-color:#f0d7b0}
+.soft-cta h2,.end-cta h2,.author-bio h2{font-size:1.15rem;margin-top:0}
+.soft-cta p,.end-cta p,.author-bio p,.ftc-banner p{margin:0 0 .7em}
+.soft-cta p:last-child,.end-cta p:last-child,.author-bio p:last-child,.ftc-banner p:last-child{margin:0}
+.pilot-note{margin:12px 0 0;color:var(--muted);font-size:.95rem}
+.article-faq details{border-bottom:1px solid var(--line);padding:14px 0}
+.article-faq summary{font-weight:600;cursor:pointer;color:var(--navy)}
+.article-faq p{margin:10px 0 0}
+.related{margin-top:36px}
+.related ul{padding-left:1.15em}
+
+/* Affiliate links: add class="affiliate-link" and rel="sponsored noopener". */
+a.affiliate-link{font-weight:600}
+
+@media(max-width:600px){
+  .blog-hero{padding:36px 0 18px}
+  .article-page{padding:28px 0 56px}
+  .soft-cta .btn,.end-cta .btn{width:100%}
+}
