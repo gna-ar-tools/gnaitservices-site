@@ -7,7 +7,6 @@
 .blog-list{display:grid;gap:28px;margin:8px 0 72px;grid-template-columns:1fr}
 @media(min-width:640px){
   .blog-list{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .blog-card-meta{min-height:124px}
 }
 @media(min-width:1024px){.blog-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
@@ -85,6 +84,9 @@
 .article-body li{margin:0 0 .5em;line-height:1.65}
 .article-body a{color:var(--blue);text-underline-offset:3px;text-decoration-thickness:1px}
 .article-body a:hover{color:var(--blue-d)}
+.article-body a.btn,.article-body a.btn:hover{color:#fff}
+.article-body a.btn-outline{color:var(--navy)}
+.article-body a.btn-outline:hover{color:#fff}
 .article-body .checklist{list-style:none;padding:0}
 .article-body .checklist li{padding-left:30px;position:relative;margin:10px 0}
 .article-body .checklist li::before{content:"\2713";position:absolute;left:0;top:0;color:var(--blue);font-weight:800}
@@ -126,6 +128,7 @@
 .ftc-banner p{margin:0;font-size:.875rem;line-height:1.5;color:var(--muted)}
 .ftc-banner strong{color:var(--ink);font-weight:700}
 .pilot-note{display:inline-block;margin:16px 0 0;padding:10px 16px;border-radius:12px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;font-size:.9rem;line-height:1.45;max-width:60ch}
+.pilot-note[hidden],.ftc-banner[hidden],[data-ftc-banner][hidden]{display:none}
 .article-faq details{border-bottom:1px solid var(--line);padding:14px 0}
 .article-faq summary{font-weight:600;cursor:pointer;color:var(--navy);font-size:1.02rem;list-style:none;position:relative;padding-right:28px}
 .article-faq summary::-webkit-details-marker{display:none}
@@ -160,4 +163,5 @@ a.affiliate-link{font-weight:600}
   .end-cta-actions{display:block}
   .end-cta .call-link{display:inline-block;margin-top:14px}
   .pilot-note{display:block;width:100%;border-radius:10px}
+  .pilot-note[hidden]{display:none}
 }
