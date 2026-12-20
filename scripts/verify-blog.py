@@ -164,18 +164,25 @@ def check_article_images(index_html: str, errors: list[str]) -> None:
 
     for slug in ARTICLES:
         rel = f"/blog/images/{slug}.jpg"
-        abs_url = f"{HOST}{rel}"
+        og_rel = f"/blog/images/{slug}-og.jpg"
+        abs_url = f"{HOST}{og_rel}"
+        for check_rel in (rel, og_rel):
+            image_path = ROOT / check_rel.lstrip("/")
+            if not image_path.is_file():
+                fail(errors, f"missing image {check_rel}")
+                continue
+            if image_path.stat().st_size > 150 * 1024:
+                fail(errors, f"{check_rel}: larger than 150 KB")
+            try:
+                width, height = jpeg_size(image_path)
+            except ValueError as exc:
+                fail(errors, str(exc))
+                continue
+            if (width, height) != (1200, 630):
+                fail(errors, f"{check_rel}: expected 1200x630, got {width}x{height}")
         image_path = ROOT / "blog" / "images" / f"{slug}.jpg"
         if not image_path.is_file():
-            fail(errors, f"missing image {rel}")
             continue
-        try:
-            width, height = jpeg_size(image_path)
-        except ValueError as exc:
-            fail(errors, str(exc))
-            continue
-        if (width, height) != (1200, 630):
-            fail(errors, f"{rel}: expected 1200x630, got {width}x{height}")
 
         card_imgs = [
             img
@@ -206,6 +213,17 @@ def check_article_images(index_html: str, errors: list[str]) -> None:
                     fail(errors, f"{path}: header image missing 1200x630 dimensions")
                 if not img.get("alt", "").strip():
                     fail(errors, f"{path}: header image missing alt text")
+        if "5–50 staff" not in html:
+            fail(errors, f"{path}: pilot note should say 5–50 staff")
+        if "3–50 staff" in html:
+            fail(errors, f"{path}: pilot note still says 3–50 staff")
+        if "See the $149 Security Review" not in html:
+            fail(errors, f"{path}: missing end CTA label")
+        if 'href="/#book-call"' not in html:
+            fail(errors, f"{path}: missing 30-minute call link")
+        if slug == "business-email-compromise-payment-fraud":
+            if "<h1>Compromised Email &amp; Payment Fraud Guide for Small Offices</h1>" not in html and "<h1>Compromised Email & Payment Fraud Guide for Small Offices</h1>" not in html:
+                fail(errors, f"{path}: Post 1 headline is not the approved wording")
         if f'property="og:image" content="{abs_url}"' not in html:
             fail(errors, f"{path}: og:image is not {abs_url}")
         if 'property="og:image:width" content="1200"' not in html:
@@ -255,6 +273,8 @@ def main() -> int:
     check_forbidden(index_html, "/blog", errors, article=False)
     check_internal_links(index_html, "/blog", errors)
     check_article_images(index_html, errors)
+    if "Compromised Email &amp; Payment Fraud Guide for Small Offices" not in index_html and "Compromised Email & Payment Fraud Guide for Small Offices" not in index_html:
+        fail(errors, "/blog: Post 1 card title is not the approved wording")
     index_ld = json_ld_blocks(index_html)
     if not index_ld:
         fail(errors, "/blog: missing JSON-LD")

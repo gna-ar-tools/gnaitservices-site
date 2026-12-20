@@ -32,6 +32,11 @@
       el.hidden = !PILOT_NOTE_ENABLED;
     });
 
+    var toc = document.querySelector("details.toc-mobile");
+    if (toc && window.matchMedia("(max-width:979px)").matches) {
+      toc.removeAttribute("open");
+    }
+
     var article = document.querySelector("article.blog-article");
     var banner = document.querySelector("[data-ftc-banner]");
     if (banner) {
