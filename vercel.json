@@ -43,6 +43,12 @@
       "statusCode": 301
     },
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "(www\\.)?gnaglobalservice\\.com" }],
+      "destination": "https://www.gnaitservices.com/",
+      "statusCode": 301
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "(www\\.)?gnaglobalservice\\.com" }],
       "destination": "https://www.gnaitservices.com/",
