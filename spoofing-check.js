@@ -213,7 +213,9 @@
       }
       showResult(data);
     } catch (ex) {
-      err.textContent = ex && ex.spoofCheck && ex.message ? ex.message : CHECK_RETRY;
+      err.textContent = ex && ex.spoofCheck && ex.message
+        ? ex.message
+        : "We could not complete this check just now. Please try again in a minute. If you use an ad or script blocker, allow this page.";
     } finally {
       button.disabled = false;
       button.textContent = "Check this domain";
