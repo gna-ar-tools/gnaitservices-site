@@ -19,32 +19,12 @@
   var reportList = document.getElementById("report-list");
   var printBtn = document.getElementById("print-report");
   var lastResult = null;
-  var botIdFailed = false;
   var BOTID_BLOCKED = "If you use an ad or script blocker, allow this page and try again.";
   var BOTID_FORBIDDEN = "We couldn't complete this check from this browser. Refresh the page and try again. If you use an ad or script blocker, allow this page.";
+  var CHECK_RETRY = "We could not complete this check just now. Please try again in a minute.";
 
-  function markBotIdFailed() {
-    botIdFailed = true;
-  }
-
-  var botIdInit = document.querySelector('script[src="/botid-init.js"]');
-  if (!botIdInit) botIdFailed = true;
-  else botIdInit.addEventListener("error", markBotIdFailed);
-
-  document.addEventListener("error", function (event) {
-    var target = event.target;
-    if (target && target.tagName === "SCRIPT" && target.src && target.src.indexOf("/149e9513-01fa-4fb0-aad4-566afd725d1b/") !== -1) {
-      botIdFailed = true;
-    }
-  }, true);
-
-  function botIdReady() {
-    if (botIdFailed) return false;
-    try {
-      return !/\[native code\]/.test(Function.prototype.toString.call(window.fetch));
-    } catch (_) {
-      return false;
-    }
+  function botIdInitLoaded() {
+    return window.GNA_BOTID_READY === true;
   }
 
   var STATUS_LABEL = {
@@ -201,7 +181,7 @@
       input.focus();
       return;
     }
-    if (!botIdReady()) {
+    if (!botIdInitLoaded()) {
       err.textContent = BOTID_BLOCKED;
       return;
     }
@@ -227,13 +207,13 @@
         return;
       }
       if (!response.ok || !data.ok) {
-        throw new Error(data.error || "We could not complete this check just now. Please try again in a minute.");
+        var serverError = new Error(data.error || CHECK_RETRY);
+        serverError.spoofCheck = true;
+        throw serverError;
       }
       showResult(data);
     } catch (ex) {
-      err.textContent = botIdFailed
-        ? BOTID_BLOCKED
-        : (ex && ex.message) || "We could not complete this check just now. Please try again in a minute.";
+      err.textContent = ex && ex.spoofCheck && ex.message ? ex.message : CHECK_RETRY;
     } finally {
       button.disabled = false;
       button.textContent = "Check this domain";

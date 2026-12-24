@@ -8,3 +8,5 @@ initBotId({
     },
   ],
 });
+
+window.GNA_BOTID_READY = true;
