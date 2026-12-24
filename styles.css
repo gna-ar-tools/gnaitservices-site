@@ -186,6 +186,8 @@ html.intake-sent .intake-success{display:block}
 .intake-form .formcard .btn{width:100%}
 /* spoofing check */
 .results{margin-top:28px}
+.results:focus,.full-report:focus,#email-done:focus{outline:none}
+.results:focus-visible,.full-report:focus-visible,#email-done:focus-visible{outline:2px solid var(--sky);outline-offset:3px}
 .results h2{margin-bottom:10px}
 .summary{font-size:1.08rem;color:var(--navy);font-weight:600}
 .check-list{display:grid;gap:14px;margin-top:18px}
@@ -204,7 +206,7 @@ html.intake-sent .intake-success{display:block}
 .email-card h3{margin-bottom:8px}
 .pilot-note{color:var(--muted);margin:12px 0 0}
 #follow-up .fine{color:var(--muted)}
-#email-done[hidden],#follow-up[hidden],.results[hidden],#full-report[hidden],#limit-msg[hidden]{display:none}
+#email-done[hidden],#follow-up[hidden],.results[hidden],#full-report[hidden],#limit-msg[hidden],#cta-before-report[hidden],#cta-after-report[hidden]{display:none}
 #email-done:not([hidden]){display:block}
 .limit-msg{margin-top:12px;color:var(--navy);font-weight:600}
 .full-report{margin-top:28px;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:22px}
@@ -214,7 +216,7 @@ html.intake-sent .intake-success{display:block}
 .fix-steps li{margin:6px 0}
 .cta-after-report{margin-top:28px}
 @media print{
-  .site-header,.site-footer,.hero,#check,.email-card,.cta-after-report,.faq,.skip{display:none !important}
+  .site-header,.site-footer,.hero,#check,.email-card,.cta-block,.cta-after-report,.faq,.skip{display:none !important}
   #follow-up{display:block !important;background:#fff}
   #full-report{display:block !important;border:0;padding:0}
   .report-toolbar .btn{display:none}

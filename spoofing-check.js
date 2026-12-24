@@ -8,6 +8,8 @@
   var domainEl = document.getElementById("result-domain");
   var list = document.getElementById("result-list");
   var follow = document.getElementById("follow-up");
+  var ctaBefore = document.getElementById("cta-before-report");
+  var ctaAfter = document.getElementById("cta-after-report");
   var emailForm = document.getElementById("email-form");
   var emailErr = document.getElementById("email-err");
   var emailDone = document.getElementById("email-done");
@@ -134,6 +136,8 @@
     results.hidden = false;
     follow.hidden = false;
     fullReport.hidden = true;
+    ctaBefore.hidden = false;
+    ctaAfter.hidden = true;
     emailForm.hidden = false;
     emailDone.hidden = true;
     document.getElementById("email-domain").value = data.domain;
@@ -152,6 +156,8 @@
       itemHtml("DKIM", data.dkim, true) +
       itemHtml("Mail provider (MX)", data.mx, true);
     fullReport.hidden = false;
+    ctaBefore.hidden = true;
+    ctaAfter.hidden = false;
     fullReport.focus();
   }
 
