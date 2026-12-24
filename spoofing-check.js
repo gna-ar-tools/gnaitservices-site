@@ -19,6 +19,33 @@
   var reportList = document.getElementById("report-list");
   var printBtn = document.getElementById("print-report");
   var lastResult = null;
+  var botIdFailed = false;
+  var BOTID_BLOCKED = "If you use an ad or script blocker, allow this page and try again.";
+  var BOTID_FORBIDDEN = "We couldn't complete this check from this browser. Refresh the page and try again. If you use an ad or script blocker, allow this page.";
+
+  function markBotIdFailed() {
+    botIdFailed = true;
+  }
+
+  var botIdInit = document.querySelector('script[src="/botid-init.js"]');
+  if (!botIdInit) botIdFailed = true;
+  else botIdInit.addEventListener("error", markBotIdFailed);
+
+  document.addEventListener("error", function (event) {
+    var target = event.target;
+    if (target && target.tagName === "SCRIPT" && target.src && target.src.indexOf("/149e9513-01fa-4fb0-aad4-566afd725d1b/") !== -1) {
+      botIdFailed = true;
+    }
+  }, true);
+
+  function botIdReady() {
+    if (botIdFailed) return false;
+    try {
+      return !/\[native code\]/.test(Function.prototype.toString.call(window.fetch));
+    } catch (_) {
+      return false;
+    }
+  }
 
   var STATUS_LABEL = {
     pass: "Pass",
@@ -174,6 +201,10 @@
       input.focus();
       return;
     }
+    if (!botIdReady()) {
+      err.textContent = BOTID_BLOCKED;
+      return;
+    }
     var button = form.querySelector("button[type=submit]");
     button.disabled = true;
     button.textContent = "Checking…";
@@ -192,17 +223,17 @@
         return;
       }
       if (response.status === 403) {
-        throw new Error(data.error || "We couldn't complete this check from this browser. Refresh the page and try again. If you use an ad or script blocker, allow this page.");
+        err.textContent = BOTID_FORBIDDEN;
+        return;
       }
       if (!response.ok || !data.ok) {
         throw new Error(data.error || "We could not complete this check just now. Please try again in a minute.");
       }
       showResult(data);
     } catch (ex) {
-      var blocked = !ex || !ex.message || /failed to fetch|networkerror|load failed|botid|script/i.test(ex.message);
-      err.textContent = blocked
-        ? "If you use an ad or script blocker, allow this page and try again."
-        : ex.message;
+      err.textContent = botIdFailed
+        ? BOTID_BLOCKED
+        : (ex && ex.message) || "We could not complete this check just now. Please try again in a minute.";
     } finally {
       button.disabled = false;
       button.textContent = "Check this domain";
