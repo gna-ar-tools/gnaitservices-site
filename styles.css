@@ -184,3 +184,24 @@ html.intake-sent .intake-success{display:block}
 .intake-form .follow{margin:12px 0 0}
 .intake-form .formcard textarea{min-height:7.5rem;resize:vertical}
 .intake-form .formcard .btn{width:100%}
+/* spoofing check */
+.results{margin-top:28px}
+.results h2{margin-bottom:10px}
+.summary{font-size:1.08rem;color:var(--navy);font-weight:600}
+.check-list{display:grid;gap:14px;margin-top:18px}
+.check-item{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:18px 20px}
+.check-item-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.check-item h3{margin:0}
+.check-item p{margin:0;color:var(--muted)}
+.check-item .hint{margin-top:10px}
+.status-badge{display:inline-flex;align-items:center;border-radius:999px;padding:4px 10px;font-size:.82rem;font-weight:700;letter-spacing:.02em;border:1px solid transparent}
+.status-pass{background:#e9f7ef;color:#14532d;border-color:#b7e0c6}
+.status-partial{background:#fff4e5;color:#8a4b08;border-color:#f0d7b0}
+.status-fail{background:#fdecec;color:#9b1c1c;border-color:#f0c2c2}
+.status-info{background:#eaf2fd;color:#0f2a5c;border-color:#c5d7f2}
+.email-card{margin-top:28px}
+.email-card h3{margin-bottom:8px}
+.pilot-note{color:var(--muted);margin:12px 0 0}
+#follow-up .fine{color:var(--muted)}
+#email-done[hidden],#follow-up[hidden],.results[hidden]{display:none}
+#email-done:not([hidden]){display:block}

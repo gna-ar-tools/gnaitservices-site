@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Email Spoofing Check for Small Businesses | GNA IT Services</title>
+<meta name="description" content="Free instant check of your domain's public email settings. See SPF, DKIM, and DMARC results in plain English, with a simple next step for each item.">
+<link rel="canonical" href="https://www.gnaitservices.com/spoofing-check">
+<meta name="theme-color" content="#0f2a5c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GNA IT Services">
+<meta property="og:title" content="Free Email Spoofing Check for Small Businesses | GNA IT Services">
+<meta property="og:description" content="Free instant check of your domain's public email settings. See SPF, DKIM, and DMARC results in plain English, with a simple next step for each item.">
+<meta property="og:url" content="https://www.gnaitservices.com/spoofing-check">
+<meta property="og:image" content="https://www.gnaitservices.com/og-spoofing-check.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="GNA IT Services card reading Free Email Spoofing Check, with the GNA logo on a calm light background">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Free Email Spoofing Check for Small Businesses | GNA IT Services">
+<meta name="twitter:description" content="Free instant check of your domain's public email settings. See SPF, DKIM, and DMARC results in plain English, with a simple next step for each item.">
+<meta name="twitter:image" content="https://www.gnaitservices.com/og-spoofing-check.png">
+<link rel="icon" type="image/png" href="/blog/images/gna-logo.png">
+<link rel="apple-touch-icon" href="/blog/images/gna-logo.png">
+<link rel="stylesheet" href="/styles.css">
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="GNA IT Services home"><img src="/logo-email.png" width="240" height="84" alt="GNA IT Services - IT Security &amp; Strategy for Small Business"></a>
+    <a class="btn btn-sm nav-cta-m" href="/#book-call">Book a call</a>
+    <nav aria-label="Main">
+      <a href="/#services">Services</a>
+      <a href="/#who-we-help">Who we help</a>
+      <a href="/#checklist">Free Checklist</a>
+      <a href="/#why">Why GNA</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/blog">Blog</a>
+      <a class="btn btn-sm nav-cta" href="/#book-call">Book a call</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero">
+  <div class="wrap narrow">
+    <p class="step-kicker">Compromised Email &amp; Payment Fraud</p>
+    <h1>Free Email Spoofing Check</h1>
+    <p class="lead">See whether someone could send email that looks like it came from your domain. Enter a domain or a work email address. We look up the public SPF, DKIM, and DMARC settings and show a plain-English result on this page.</p>
+    <p class="intro">This check uses public DNS records only. We do not need a login or access to your systems. It is general guidance for small offices, and it can help you reduce risks from business email compromise (BEC) and payment fraud.</p>
+  </div>
+</section>
+
+<section class="section" id="check">
+  <div class="wrap narrow">
+    <div class="formcard">
+      <form id="check-form" novalidate>
+        <div class="field">
+          <label for="domain">Domain or email address</label>
+          <input type="text" id="domain" name="domain" autocomplete="url" inputmode="url" placeholder="example.com or you@example.com" required>
+        </div>
+        <button class="btn" type="submit">Check this domain</button>
+        <p class="small">We check the public records for that domain. Results stay on this page unless you choose to email them to yourself.</p>
+        <p class="err" id="check-err" role="alert"></p>
+      </form>
+    </div>
+
+    <div class="results" id="results" hidden tabindex="-1">
+      <h2>Results for <span id="result-domain"></span></h2>
+      <p class="summary" id="result-summary"></p>
+      <div id="result-list" class="check-list"></div>
+      <p class="small">This check reviews public email authentication settings only. It is not a full security review and does not guarantee protection from every spoofing attempt.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="follow-up" hidden>
+  <div class="wrap narrow">
+    <h2>Want a closer look?</h2>
+    <p class="intro">The $149 IT Security Review covers email settings along with logins, backups, and how payments get approved. You get a short, plain-English list of what to fix first.</p>
+    <p class="fine">Upgrade within 30 days and your $149 is credited in full toward the $497 Quick Audit or the $1,997 Assessment.</p>
+    <p class="pilot-note" data-pilot-note>We currently have 5 free Security Review pilot spots for eligible 5–50 staff firms, in exchange for a short testimonial, while spots remain open.</p>
+    <div class="cta-row">
+      <a class="btn" href="https://buy.stripe.com/bJebIU0c811Ydec1NQbo405">Pay $149 – Book my security review</a>
+      <a class="btn btn-outline" href="/security-review">Learn more about the review</a>
+    </div>
+
+    <div class="formcard email-card">
+      <h3>Email me this result</h3>
+      <p class="small">Optional. We will send the same plain-English summary to the address you enter.</p>
+      <form id="email-form" action="https://formspree.io/f/xnppgelk" method="POST" novalidate>
+        <input type="hidden" name="_subject" id="email-subject" value="Spoofing check">
+        <input type="hidden" name="domain" id="email-domain" value="">
+        <input type="hidden" name="result_summary" id="email-summary" value="">
+        <input type="hidden" name="source" value="gnaitservices.com/spoofing-check">
+        <div class="hp" aria-hidden="true"><label for="gotcha-spoof">Leave this empty</label><input type="text" id="gotcha-spoof" name="_gotcha" tabindex="-1" autocomplete="off"></div>
+        <div class="field">
+          <label for="email-to">Your email</label>
+          <input type="email" id="email-to" name="email" autocomplete="email" required>
+        </div>
+        <button class="btn" type="submit">Email me this result</button>
+        <p class="small">See our <a href="/privacy">Privacy Policy</a>.</p>
+        <p class="err" id="email-err" role="alert"></p>
+      </form>
+      <div class="done" id="email-done" role="status" tabindex="-1" hidden><strong>Thanks.</strong> We received your request and will email this result to you.</div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap narrow faq">
+    <h2>What this check looks at</h2>
+    <details>
+      <summary>What are SPF, DKIM, and DMARC?</summary>
+      <p>They are public DNS records. SPF lists the services allowed to send mail for your domain. DKIM adds a signature so receiving systems can confirm a message was not altered. DMARC tells receiving systems what to do when a message fails those checks, and it can send you reports.</p>
+    </details>
+    <details>
+      <summary>Do you need access to my email or systems?</summary>
+      <p>No. These settings are public, so we only need your domain.</p>
+    </details>
+    <details>
+      <summary>What if something is missing?</summary>
+      <p>Each item includes a short next step. If you want help reviewing the rest of your setup, the $149 Security Review is the usual next step. You decide.</p>
+    </details>
+    <p class="small">Based in Staten Island, NY. Serving small businesses nationwide, all remote.</p>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="foot">
+      <div>
+        <span class="foot-logo"><img src="/logo-email.png" width="220" height="77" alt="GNA IT Services" loading="lazy"></span>
+        <p>GNA IT Services, a service of GNA Global Services, LLC</p>
+      </div>
+      <div>
+        <h4>Contact</h4>
+        <p>Email: <a href="mailto:info@gnaitservices.com">info@gnaitservices.com</a><br>77 Delaware St, Staten Island, NY 10304</p>
+      </div>
+      <div>
+        <h4>Links</h4>
+        <ul>
+          <li><a href="/#services">Services</a></li>
+          <li><a href="/#checklist">Free Checklist</a></li>
+          <li><a href="/#book-call">Book a call</a></li>
+          <li><a href="/blog">Blog</a></li>
+          <li><a href="/privacy">Privacy Policy</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="legal">
+      <p>Our services and free resources are general guidance, not legal, financial or insurance advice, and do not guarantee protection from security incidents.</p>
+      <p>&copy; 2026 GNA Global Services, LLC</p>
+    </div>
+  </div>
+</footer>
+
+<script src="/blog.js"></script>
+<script src="/spoofing-check.js"></script>
+</body>
+</html>

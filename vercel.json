@@ -1,6 +1,11 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
+  "functions": {
+    "api/spoofing-check.js": {
+      "maxDuration": 15
+    }
+  },
   "rewrites": [
     {
       "source": "/blog",
