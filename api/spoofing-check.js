@@ -101,10 +101,13 @@ async function verifyHuman(req) {
         headers: req.headers,
       },
     });
+    if (verification.isBot) {
+      console.warn("spoofing-check BotID blocked a request");
+    }
     return !verification.isBot;
-  } catch (_) {
-    // Local runs and preview builds without BotID credentials should not block the check.
-    // On Vercel production, checkBotId is expected to return a verdict instead of throwing.
+  } catch (err) {
+    console.error("spoofing-check BotID check failed", err && err.message ? err.message : "unknown error");
+    // Local runs without Vercel BotID should not block the check.
     return process.env.VERCEL !== "1";
   }
 }
