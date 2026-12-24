@@ -14,6 +14,11 @@
   ],
   "redirects": [
     {
+      "source": "/:slug((?!spoofing-check$)[sS][pP][oO][oO][fF][iI][nN][gG]-[cC][hH][eE][cC][kK])",
+      "destination": "/spoofing-check",
+      "permanent": true
+    },
+    {
       "source": "/security-check",
       "destination": "/security-review",
       "permanent": true

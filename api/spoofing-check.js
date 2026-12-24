@@ -2,15 +2,19 @@
 
 const dns = require("dns").promises;
 const { domainToASCII } = require("url");
+const { checkBotId } = require("botid/server");
 
 const LOOKUP_MS = 4000;
-const RATE_LIMIT = 10;
-const RATE_WINDOW_MS = 60 * 1000;
+const DAILY_LIMIT = 5;
+const DOMAIN_CACHE_TTL = 3600;
+const LIMIT_MESSAGE =
+  "You've reached today's free checks. Come back tomorrow or book a Security Review.";
 const DKIM_SELECTORS = ["google", "selector1", "selector2", "default", "k1", "s1", "s2", "mail"];
 const DKIM_NONE =
-  "We couldn't confirm DKIM from the outside. This is common, and we check it in the review";
+  "We couldn't confirm DKIM from the outside. This is common, and we check it in the review.";
+const LOOKUP_RETRY = "Wait a minute and run the check again.";
 
-const hits = new Map();
+const memory = new Map();
 
 function clientIp(req) {
   const forwarded = req.headers["x-forwarded-for"];
@@ -23,23 +27,86 @@ function clientIp(req) {
   return req.socket && req.socket.remoteAddress ? req.socket.remoteAddress : "unknown";
 }
 
-function allowRequest(ip) {
-  const now = Date.now();
-  const recent = (hits.get(ip) || []).filter((t) => now - t < RATE_WINDOW_MS);
-  if (recent.length >= RATE_LIMIT) {
-    hits.set(ip, recent);
-    return false;
+function utcDayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function secondsUntilUtcMidnight() {
+  const now = new Date();
+  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  return Math.max(60, Math.ceil((next - now.getTime()) / 1000));
+}
+
+function memoryGet(key) {
+  const entry = memory.get(key);
+  if (!entry) return null;
+  if (entry.expires && Date.now() > entry.expires) {
+    memory.delete(key);
+    return null;
   }
-  recent.push(now);
-  hits.set(ip, recent);
-  if (hits.size > 5000) {
-    for (const [key, times] of hits) {
-      const keep = times.filter((t) => now - t < RATE_WINDOW_MS);
-      if (keep.length) hits.set(key, keep);
-      else hits.delete(key);
+  return entry.value;
+}
+
+function memorySet(key, value, ttlSeconds) {
+  memory.set(key, { value, expires: Date.now() + ttlSeconds * 1000 });
+  if (memory.size > 5000) {
+    const now = Date.now();
+    for (const [itemKey, entry] of memory) {
+      if (entry.expires && now > entry.expires) memory.delete(itemKey);
     }
   }
+}
+
+function getRuntimeCache() {
+  try {
+    const { getCache } = require("@vercel/functions");
+    return getCache();
+  } catch (_) {
+    return null;
+  }
+}
+
+async function cacheGet(key) {
+  const cache = getRuntimeCache();
+  if (cache) {
+    try {
+      const value = await cache.get(key);
+      if (value != null) return value;
+    } catch (_) {}
+  }
+  return memoryGet(key);
+}
+
+async function cacheSet(key, value, ttlSeconds) {
+  memorySet(key, value, ttlSeconds);
+  const cache = getRuntimeCache();
+  if (!cache) return;
+  try {
+    await cache.set(key, value, { ttl: ttlSeconds });
+  } catch (_) {}
+}
+
+async function allowDailyCheck(ip) {
+  const key = "spoof:day:" + utcDayKey() + ":" + ip;
+  const current = Number((await cacheGet(key)) || 0);
+  if (current >= DAILY_LIMIT) return false;
+  await cacheSet(key, current + 1, secondsUntilUtcMidnight());
   return true;
+}
+
+async function verifyHuman(req) {
+  try {
+    const verification = await checkBotId({
+      advancedOptions: {
+        headers: req.headers,
+      },
+    });
+    return !verification.isBot;
+  } catch (_) {
+    // Local runs and preview builds without BotID credentials should not block the check.
+    // On Vercel production, checkBotId is expected to return a verdict instead of throwing.
+    return process.env.VERCEL !== "1";
+  }
 }
 
 function isIpv4(value) {
@@ -96,9 +163,13 @@ function parseDomain(raw) {
     return { error: "Please enter a domain name, not an IP address." };
   }
 
-  const ascii = domainToASCII(value);
+  let ascii = domainToASCII(value);
   if (!ascii) {
     return { error: "That does not look like a valid domain. Try something like example.com." };
+  }
+  ascii = ascii.toLowerCase();
+  if (ascii.startsWith("www.") && ascii.split(".").length >= 3) {
+    ascii = ascii.slice(4);
   }
   if (ascii.length > 253) {
     return { error: "That domain is too long. Domain names can be at most 253 characters." };
@@ -122,7 +193,7 @@ function parseDomain(raw) {
     return { error: "Please include a valid domain ending, such as .com or .net." };
   }
 
-  return { domain: ascii.toLowerCase() };
+  return { domain: ascii };
 }
 
 function withTimeout(promise, ms) {
@@ -232,14 +303,14 @@ function mxProvider(records) {
 function scoreSpf(txt) {
   if (!txt.ok) {
     return {
-      status: "fail",
+      status: "unknown",
       present: false,
       valid: false,
       includeCount: 0,
       ending: "none",
       records: [],
       meaning: "We could not finish the SPF lookup just now.",
-      hint: "Wait a minute and run the check again. If it keeps failing, the domain's DNS may be slow to answer.",
+      hint: LOOKUP_RETRY,
     };
   }
   const records = txt.records.filter((r) => /^v=spf1(?:\s|$)/i.test(r.trim()));
@@ -319,13 +390,13 @@ function scoreSpf(txt) {
 function scoreDmarc(txt) {
   if (!txt.ok) {
     return {
-      status: "fail",
+      status: "unknown",
       present: false,
       policy: "",
       rua: false,
       record: "",
       meaning: "We could not finish the DMARC lookup just now.",
-      hint: "Wait a minute and run the check again.",
+      hint: LOOKUP_RETRY,
     };
   }
   const records = txt.records.filter((r) => /^v=dmarc1(?:\s*;|\s*$)/i.test(r.trim()) || /v=dmarc1/i.test(r));
@@ -385,7 +456,7 @@ function scoreDmarc(txt) {
   };
 }
 
-function scoreDkim(found) {
+function scoreDkim(found, lookupFailed) {
   if (found.length) {
     const names = found.map((item) => item.selector).join(", ");
     return {
@@ -394,6 +465,15 @@ function scoreDkim(found) {
       selectors: found.map((item) => item.selector),
       meaning: "A DKIM key was found for " + (found.length === 1 ? "selector " : "selectors ") + names + ", which is a public sign that outbound mail can be signed.",
       hint: "Keep DKIM turned on in your mail service, and rotate keys if your provider recommends it.",
+    };
+  }
+  if (lookupFailed) {
+    return {
+      status: "unknown",
+      found: false,
+      selectors: [],
+      meaning: "We could not finish the DKIM lookup just now.",
+      hint: LOOKUP_RETRY,
     };
   }
   return {
@@ -408,12 +488,12 @@ function scoreDkim(found) {
 function scoreMx(mx) {
   if (!mx.ok) {
     return {
-      status: "info",
+      status: "unknown",
       provider: "unknown",
       host: "",
       records: [],
       meaning: "We could not finish the mail-server lookup just now.",
-      hint: "This item is informational. Run the check again in a minute if you want the mail provider shown.",
+      hint: LOOKUP_RETRY,
     };
   }
   const info = mxProvider(mx.records);
@@ -438,12 +518,27 @@ function scoreMx(mx) {
 }
 
 function overallSummary(spf, dmarc, dkim) {
+  const unknowns = [];
+  if (spf.status === "unknown") unknowns.push("SPF");
+  if (dmarc.status === "unknown") unknowns.push("DMARC");
+  if (dkim.status === "unknown") unknowns.push("DKIM");
   const issues = [];
   if (spf.status === "fail") issues.push("SPF");
   if (dmarc.status === "fail") issues.push("DMARC");
   const partials = [];
   if (spf.status === "partial") partials.push("SPF");
   if (dmarc.status === "partial") partials.push("DMARC");
+
+  const unknownList =
+    unknowns.length <= 1
+      ? unknowns.join("")
+      : unknowns.slice(0, -1).join(", ") + ", and " + unknowns[unknowns.length - 1];
+  if (unknowns.length && !issues.length && !partials.length) {
+    return "We couldn't check " + unknownList + " just now. Please try again in a minute.";
+  }
+  if (unknowns.length) {
+    return "This check found some results, and we couldn't check " + unknownList + " just now. Please try again in a minute for a complete result.";
+  }
 
   if (!issues.length && !partials.length && dkim.found) {
     return "The public email settings we could see look in good shape. A review can still confirm DKIM and day-to-day payment habits.";
@@ -458,6 +553,135 @@ function overallSummary(spf, dmarc, dkim) {
     return "This check found gaps in " + issues.join(" and ") + ". Closing those gaps can reduce the risk of someone sending mail that looks like it came from your domain.";
   }
   return "Some settings are in place, and " + partials.join(" and ") + " could be stronger. Tightening them can reduce spoofing risk.";
+}
+
+function spfFixSteps(spf) {
+  const samples = [
+    "Microsoft 365 sample: v=spf1 include:spf.protection.outlook.com -all",
+    "Google Workspace sample: v=spf1 include:_spf.google.com -all",
+    "If other services send mail for this domain, add their include: values to the same single record. Replace the sample includes with the senders you actually use.",
+  ];
+  if (spf.status === "unknown") {
+    return [LOOKUP_RETRY];
+  }
+  if (!spf.present) {
+    return [
+      "Sign in to the DNS host for this domain.",
+      "Add one TXT record on the root domain (@ or the domain name itself).",
+      "Publish a single SPF record that lists every service that sends mail for the domain.",
+    ].concat(samples);
+  }
+  if (spf.present && !spf.valid) {
+    return [
+      "Keep only one SPF TXT record. Receiving servers treat more than one v=spf1 record as an error.",
+      "Combine the allowed senders into that one record, then remove the extra SPF records.",
+    ].concat(samples);
+  }
+  const steps = [];
+  if (spf.ending === "+all") {
+    steps.push("Edit the existing SPF record and change the ending from +all to ~all or -all.");
+  } else if (spf.ending === "?all" || spf.ending === "none") {
+    steps.push("Edit the existing SPF record so it ends with ~all or -all after the allowed senders.");
+  } else if (spf.ending === "~all") {
+    steps.push("Confirm every real sender is listed. After that, -all is the stricter ending if you want receiving servers to reject unlisted mail.");
+  } else if (spf.ending === "redirect") {
+    steps.push("Open the domain named in the redirect= value and confirm that domain has a complete SPF record for the services you use.");
+  }
+  if (spf.includeCount > 10) {
+    steps.push("Reduce include: entries so SPF stays within the usual 10 DNS-lookup limit. Your DNS helper can flatten or simplify the record.");
+  }
+  if (!steps.length) {
+    steps.push("Keep the SPF record current when you add or remove a mail, newsletter, or invoicing service.");
+  }
+  return steps.concat(samples);
+}
+
+function dmarcFixSteps(dmarc, domain) {
+  const host = "_dmarc." + domain;
+  const starter = "v=DMARC1; p=none; rua=mailto:dmarc-reports@" + domain;
+  const stronger = "v=DMARC1; p=quarantine; rua=mailto:dmarc-reports@" + domain;
+  if (dmarc.status === "unknown") {
+    return [LOOKUP_RETRY];
+  }
+  if (!dmarc.present) {
+    return [
+      "Add a TXT record at " + host + ".",
+      "A common first record is: " + starter,
+      "Replace the rua address with a mailbox that can receive DMARC reports.",
+      "After you review those reports, a stronger record is: " + stronger,
+      "Some offices later move to p=reject once legitimate mail is passing.",
+    ];
+  }
+  const steps = [];
+  if (dmarc.policy === "none") {
+    steps.push("The current policy is p=none, which monitors only. After reports look clean, update the record toward: " + stronger);
+  } else if (dmarc.policy === "quarantine" || dmarc.policy === "reject") {
+    steps.push("Keep the current policy in place and review reports so a new mail service is not blocked by mistake.");
+  } else {
+    steps.push("Set the policy tag to p=none, p=quarantine, or p=reject.");
+  }
+  if (!dmarc.rua) {
+    steps.push("Add a rua tag, for example rua=mailto:dmarc-reports@" + domain + ", so you receive DMARC reports.");
+  }
+  steps.push("Publish the DMARC record as a TXT record at " + host + ".");
+  return steps;
+}
+
+function dkimFixSteps(dkim) {
+  const steps = [];
+  if (dkim.status === "unknown") {
+    return [LOOKUP_RETRY];
+  }
+  if (dkim.found) {
+    steps.push("A DKIM key was found for selector " + dkim.selectors.join(", ") + ". Keep signing turned on in the mail service.");
+  } else {
+    steps.push("This outside check looks only for common selector names. A missing public key here does not prove DKIM is off.");
+  }
+  steps.push("Microsoft 365: open the Microsoft 365 admin center, go to Settings, then Domains, select the domain, and open DKIM. Turn on signing and publish the two CNAME records Microsoft shows, usually selector1 and selector2.");
+  steps.push("Google Workspace: open the Google Admin console, go to Apps, Google Workspace, Gmail, then Authenticate email. Generate a DKIM key and publish the TXT record Google shows at the selector host, often google._domainkey.yourdomain.");
+  steps.push("After the DNS records are published, turn signing on in the mail service and send a message to confirm the signature is present.");
+  return steps;
+}
+
+function mxFixSteps(mx) {
+  if (mx.status === "unknown") {
+    return [LOOKUP_RETRY];
+  }
+  if (mx.provider === "none") {
+    return [
+      "If this domain should receive mail, publish MX records for the mail provider.",
+      "Microsoft 365 MX records usually end with mail.protection.outlook.com.",
+      "Google Workspace MX records usually include smtp.google.com or aspmx.l.google.com.",
+    ];
+  }
+  return [
+    "Mail provider is informational. SPF, DKIM, and DMARC still need to match the service that sends mail for this domain.",
+  ];
+}
+
+function buildFullReport(result) {
+  const lines = [
+    "Full email spoofing check report for " + result.domain,
+    "",
+    result.summary,
+    "",
+    "This report is general guidance. It does not guarantee protection from spoofing or business email compromise (BEC).",
+    "",
+    "SPF — " + result.spf.status,
+    result.spf.meaning,
+  ];
+  result.spf.fixSteps.forEach((step, i) => lines.push((i + 1) + ". " + step));
+  lines.push("", "DMARC — " + result.dmarc.status, result.dmarc.meaning);
+  result.dmarc.fixSteps.forEach((step, i) => lines.push((i + 1) + ". " + step));
+  lines.push("", "DKIM — " + result.dkim.status, result.dkim.meaning);
+  result.dkim.fixSteps.forEach((step, i) => lines.push((i + 1) + ". " + step));
+  lines.push("", "Mail provider (MX) — " + result.mx.status, result.mx.meaning);
+  result.mx.fixSteps.forEach((step, i) => lines.push((i + 1) + ". " + step));
+  lines.push(
+    "",
+    "A $149 Security Review can also look at logins, backups, and payment approvals, which this outside check cannot see."
+  );
+  return lines.join("\n");
 }
 
 async function runCheck(domain) {
@@ -480,7 +704,9 @@ async function runCheck(domain) {
   }
 
   const found = [];
+  let dkimLookupFailed = false;
   dkimResults.forEach((item) => {
+    if (!item.result.ok) dkimLookupFailed = true;
     if (item.result.ok && looksLikeDkim(item.result.records)) {
       found.push({ selector: item.selector, records: item.result.records });
     }
@@ -488,10 +714,14 @@ async function runCheck(domain) {
 
   const spf = scoreSpf(spfTxt);
   const dmarc = scoreDmarc(dmarcTxt);
-  const dkim = scoreDkim(found);
+  const dkim = scoreDkim(found, dkimLookupFailed && !found.length);
   const mxScore = scoreMx(mx);
+  spf.fixSteps = spfFixSteps(spf);
+  dmarc.fixSteps = dmarcFixSteps(dmarc, domain);
+  dkim.fixSteps = dkimFixSteps(dkim);
+  mxScore.fixSteps = mxFixSteps(mxScore);
 
-  return {
+  const result = {
     domain,
     summary: overallSummary(spf, dmarc, dkim),
     spf,
@@ -499,6 +729,8 @@ async function runCheck(domain) {
     dkim,
     mx: mxScore,
   };
+  result.fullReport = buildFullReport(result);
+  return result;
 }
 
 function send(res, status, body) {
@@ -519,11 +751,11 @@ async function handler(req, res) {
     return;
   }
 
-  const ip = clientIp(req);
-  if (!allowRequest(ip)) {
-    send(res, 429, {
+  const human = await verifyHuman(req);
+  if (!human) {
+    send(res, 403, {
       ok: false,
-      error: "Too many checks from this connection. Please wait a minute and try again.",
+      error: "We could not complete this check from this browser. Please try again from the check page.",
     });
     return;
   }
@@ -546,9 +778,29 @@ async function handler(req, res) {
     return;
   }
 
+  const ip = clientIp(req);
+  if (!(await allowDailyCheck(ip))) {
+    send(res, 429, {
+      ok: false,
+      error: LIMIT_MESSAGE,
+      limit: true,
+    });
+    return;
+  }
+
   try {
+    const cacheKey = "spoof:domain:v3:" + parsed.domain;
+    const cached = await cacheGet(cacheKey);
+    if (cached && cached.domain === parsed.domain) {
+      send(res, 200, { ok: true, cached: true, ...cached });
+      return;
+    }
     const result = await runCheck(parsed.domain);
-    send(res, 200, { ok: true, ...result });
+    const incomplete = [result.spf, result.dmarc, result.dkim, result.mx].some((item) => item.status === "unknown");
+    if (!incomplete) {
+      await cacheSet(cacheKey, result, DOMAIN_CACHE_TTL);
+    }
+    send(res, 200, { ok: true, cached: false, ...result });
   } catch (err) {
     send(res, 504, {
       ok: false,
@@ -561,3 +813,5 @@ module.exports = handler;
 module.exports.parseDomain = parseDomain;
 module.exports.runCheck = runCheck;
 module.exports.DKIM_NONE = DKIM_NONE;
+module.exports.LIMIT_MESSAGE = LIMIT_MESSAGE;
+module.exports.DAILY_LIMIT = DAILY_LIMIT;

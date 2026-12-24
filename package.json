@@ -1,0 +1,15 @@
+{
+  "name": "gnaitservices-site",
+  "private": true,
+  "description": "Static site for gnaitservices.com, with a serverless spoofing-check function.",
+  "scripts": {
+    "build:botid": "esbuild scripts/botid-init-src.js --bundle --outfile=botid-init.js --format=iife --define:process.env.NODE_ENV=\\\"production\\\""
+  },
+  "dependencies": {
+    "@vercel/functions": "4.0.8",
+    "botid": "1.5.17"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.6"
+  }
+}

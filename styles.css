@@ -199,9 +199,23 @@ html.intake-sent .intake-success{display:block}
 .status-partial{background:#fff4e5;color:#8a4b08;border-color:#f0d7b0}
 .status-fail{background:#fdecec;color:#9b1c1c;border-color:#f0c2c2}
 .status-info{background:#eaf2fd;color:#0f2a5c;border-color:#c5d7f2}
+.status-unknown{background:#f4f1ea;color:#5c5346;border-color:#ddd4c4}
 .email-card{margin-top:28px}
 .email-card h3{margin-bottom:8px}
 .pilot-note{color:var(--muted);margin:12px 0 0}
 #follow-up .fine{color:var(--muted)}
-#email-done[hidden],#follow-up[hidden],.results[hidden]{display:none}
+#email-done[hidden],#follow-up[hidden],.results[hidden],#full-report[hidden],#limit-msg[hidden]{display:none}
 #email-done:not([hidden]){display:block}
+.limit-msg{margin-top:12px;color:var(--navy);font-weight:600}
+.full-report{margin-top:28px;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.report-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.report-toolbar h2{margin:0}
+.fix-steps{margin:12px 0 0;padding-left:1.2rem;color:var(--ink)}
+.fix-steps li{margin:6px 0}
+.cta-after-report{margin-top:28px}
+@media print{
+  .site-header,.site-footer,.hero,#check,.email-card,.cta-after-report,.faq,.skip{display:none !important}
+  #follow-up{display:block !important;background:#fff}
+  #full-report{display:block !important;border:0;padding:0}
+  .report-toolbar .btn{display:none}
+}

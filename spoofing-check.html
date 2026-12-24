@@ -48,8 +48,8 @@
 <section class="hero">
   <div class="wrap narrow">
     <p class="step-kicker">Compromised Email &amp; Payment Fraud</p>
-    <h1>Free Email Spoofing Check</h1>
-    <p class="lead">See whether someone could send email that looks like it came from your domain. Enter a domain or a work email address. We look up the public SPF, DKIM, and DMARC settings and show a plain-English result on this page.</p>
+    <h1>Can a scammer send email as you? Find out in 10 seconds.</h1>
+    <p class="lead">AI now writes scam emails with no typos that sound just like you, so bad grammar is no longer a giveaway. Three email settings help stop fake messages from your domain before anyone reads them.</p>
     <p class="intro">This check uses public DNS records only. We do not need a login or access to your systems. It is general guidance for small offices, and it can help you reduce risks from business email compromise (BEC) and payment fraud.</p>
   </div>
 </section>
@@ -63,8 +63,9 @@
           <input type="text" id="domain" name="domain" autocomplete="url" inputmode="url" placeholder="example.com or you@example.com" required>
         </div>
         <button class="btn" type="submit">Check this domain</button>
-        <p class="small">We check the public records for that domain. Results stay on this page unless you choose to email them to yourself.</p>
+        <p class="small">We check the public records for that domain. The instant result stays on this page. You can ask for the full report after that.</p>
         <p class="err" id="check-err" role="alert"></p>
+        <p class="limit-msg" id="limit-msg" hidden>You've reached today's free checks. Come back tomorrow or book a <a href="/security-review">Security Review</a>.</p>
       </form>
     </div>
 
@@ -80,7 +81,7 @@
 <section class="section alt" id="follow-up" hidden>
   <div class="wrap narrow">
     <h2>Want a closer look?</h2>
-    <p class="intro">The $149 IT Security Review covers email settings along with logins, backups, and how payments get approved. You get a short, plain-English list of what to fix first.</p>
+    <p class="intro">The $149 IT Security Review checks what an outside check cannot see, including logins, backups, and how payments get approved. You get a short, plain-English list of what to fix first.</p>
     <p class="fine">Upgrade within 30 days and your $149 is credited in full toward the $497 Quick Audit or the $1,997 Assessment.</p>
     <p class="pilot-note" data-pilot-note>We currently have 5 free Security Review pilot spots for eligible 5–50 staff firms, in exchange for a short testimonial, while spots remain open.</p>
     <div class="cta-row">
@@ -89,23 +90,45 @@
     </div>
 
     <div class="formcard email-card">
-      <h3>Email me this result</h3>
-      <p class="small">Optional. We will send the same plain-English summary to the address you enter.</p>
+      <h3>Email me the full report</h3>
+      <p class="small">Enter your email to see the full fix steps on this page. We also receive a copy and will email the report to you within 1 business day.</p>
       <form id="email-form" action="https://formspree.io/f/xnppgelk" method="POST" novalidate>
         <input type="hidden" name="_subject" id="email-subject" value="Spoofing check">
         <input type="hidden" name="domain" id="email-domain" value="">
         <input type="hidden" name="result_summary" id="email-summary" value="">
+        <input type="hidden" name="full_report" id="email-report" value="">
         <input type="hidden" name="source" value="gnaitservices.com/spoofing-check">
         <div class="hp" aria-hidden="true"><label for="gotcha-spoof">Leave this empty</label><input type="text" id="gotcha-spoof" name="_gotcha" tabindex="-1" autocomplete="off"></div>
         <div class="field">
           <label for="email-to">Your email</label>
           <input type="email" id="email-to" name="email" autocomplete="email" required>
         </div>
-        <button class="btn" type="submit">Email me this result</button>
+        <button class="btn" type="submit">Email me the full report</button>
         <p class="small">See our <a href="/privacy">Privacy Policy</a>.</p>
         <p class="err" id="email-err" role="alert"></p>
       </form>
-      <div class="done" id="email-done" role="status" tabindex="-1" hidden><strong>Thanks.</strong> We received your request and will email this result to you.</div>
+      <div class="done" id="email-done" role="status" tabindex="-1" hidden>Here's your full report. We've also received a copy and will email it to you within 1 business day.</div>
+    </div>
+
+    <div class="full-report" id="full-report" hidden tabindex="-1">
+      <div class="report-toolbar">
+        <h2>Full report for <span id="report-domain"></span></h2>
+        <button class="btn btn-outline" type="button" id="print-report">Print</button>
+      </div>
+      <p class="summary" id="report-summary"></p>
+      <div id="report-list" class="check-list"></div>
+      <p class="small">These steps are general guidance for an IT person. They do not guarantee protection from spoofing or business email compromise (BEC).</p>
+    </div>
+
+    <div class="cta-after-report">
+      <h2>Want a closer look?</h2>
+      <p class="intro">The $149 IT Security Review checks what an outside check cannot see, including logins, backups, and how payments get approved.</p>
+      <p class="fine">Upgrade within 30 days and your $149 is credited in full toward the $497 Quick Audit or the $1,997 Assessment.</p>
+      <p class="pilot-note" data-pilot-note>We currently have 5 free Security Review pilot spots for eligible 5–50 staff firms, in exchange for a short testimonial, while spots remain open.</p>
+      <div class="cta-row">
+        <a class="btn" href="https://buy.stripe.com/bJebIU0c811Ydec1NQbo405">Pay $149 – Book my security review</a>
+        <a class="btn btn-outline" href="/security-review">Learn more about the review</a>
+      </div>
     </div>
   </div>
 </section>
@@ -123,7 +146,7 @@
     </details>
     <details>
       <summary>What if something is missing?</summary>
-      <p>Each item includes a short next step. If you want help reviewing the rest of your setup, the $149 Security Review is the usual next step. You decide.</p>
+      <p>The instant result explains what each setting means. The full report adds fix steps. If you want help reviewing the rest of your setup, the $149 Security Review is the usual next step. You decide.</p>
     </details>
     <p class="small">Based in Staten Island, NY. Serving small businesses nationwide, all remote.</p>
   </div>
@@ -160,6 +183,7 @@
 </footer>
 
 <script src="/blog.js"></script>
+<script src="/botid-init.js"></script>
 <script src="/spoofing-check.js"></script>
 </body>
 </html>
