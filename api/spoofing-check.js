@@ -16,15 +16,48 @@ const LOOKUP_RETRY = "Wait a minute and run the check again.";
 
 const memory = new Map();
 
+function headerValue(req, name) {
+  const value = req.headers[name];
+  if (Array.isArray(value)) return value[0] || "";
+  return typeof value === "string" ? value : "";
+}
+
+function normalizeIp(value) {
+  let ip = String(value || "").split(",")[0].trim();
+  if (!ip) return "";
+  if (ip.startsWith("[")) {
+    const end = ip.indexOf("]");
+    if (end !== -1) ip = ip.slice(1, end);
+  } else if (/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(ip)) {
+    ip = ip.slice(0, ip.lastIndexOf(":"));
+  }
+  if (ip.toLowerCase().startsWith("::ffff:")) ip = ip.slice(7);
+  return ip.toLowerCase();
+}
+
 function clientIp(req) {
-  const forwarded = req.headers["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.trim()) {
-    return forwarded.split(",")[0].trim();
+  const headers = {
+    get(name) {
+      return headerValue(req, String(name).toLowerCase()) || undefined;
+    },
+  };
+  let fromHelper = "";
+  try {
+    const { ipAddress } = require("@vercel/functions");
+    fromHelper = ipAddress(headers) || "";
+  } catch (_) {}
+  const candidates = [
+    fromHelper,
+    headerValue(req, "x-real-ip"),
+    headerValue(req, "x-vercel-forwarded-for"),
+    headerValue(req, "x-forwarded-for"),
+    req.socket && req.socket.remoteAddress,
+  ];
+  for (const candidate of candidates) {
+    const ip = normalizeIp(candidate);
+    if (ip) return ip;
   }
-  if (Array.isArray(forwarded) && forwarded[0]) {
-    return String(forwarded[0]).split(",")[0].trim();
-  }
-  return req.socket && req.socket.remoteAddress ? req.socket.remoteAddress : "unknown";
+  return "unknown";
 }
 
 function utcDayKey() {
@@ -86,19 +119,20 @@ async function cacheSet(key, value, ttlSeconds) {
   } catch (_) {}
 }
 
+function readCount(value) {
+  if (value && typeof value === "object" && value.count != null) {
+    const count = Number(value.count);
+    return Number.isFinite(count) ? count : 0;
+  }
+  const count = Number(value || 0);
+  return Number.isFinite(count) ? count : 0;
+}
+
 async function allowDailyCheck(ip) {
-  const key = "spoof:day:" + utcDayKey() + ":" + ip;
-  const cached = await cacheGet(key);
-  const current = Number(cached || 0);
-  const ipTag = require("crypto").createHash("sha256").update(String(ip || "")).digest("hex").slice(0, 8);
-  console.warn("spoofing-check limit", {
-    hasIp: Boolean(ip && ip !== "unknown"),
-    ipTag,
-    cachedType: cached == null ? "miss" : typeof cached,
-    current: Number.isFinite(current) ? current : "nan",
-  });
+  const key = "spoof:day:v2:" + utcDayKey() + ":" + ip;
+  const current = readCount(await cacheGet(key));
   if (current >= DAILY_LIMIT) return false;
-  await cacheSet(key, current + 1, secondsUntilUtcMidnight());
+  await cacheSet(key, { count: current + 1 }, secondsUntilUtcMidnight());
   return true;
 }
 
@@ -164,8 +198,11 @@ function parseDomain(raw) {
   if (!value) {
     return { error: "Enter a domain or an email address." };
   }
-  if (/[\/\s?#]/.test(value) || value.includes("://")) {
+  if (value.includes("/") || value.includes("://") || /^[a-z0-9.-]+\.[a-z]{2,}[?#]/i.test(value)) {
     return { error: "Please enter a domain only, such as example.com, without a path or extra URL parts." };
+  }
+  if (/\s/.test(value)) {
+    return { error: "Please enter a domain, such as example.com." };
   }
   if (value.includes(":")) {
     return { error: "Please enter a domain name, not an IP address or a URL with a port." };
@@ -176,7 +213,7 @@ function parseDomain(raw) {
 
   let ascii = domainToASCII(value);
   if (!ascii) {
-    return { error: "That does not look like a valid domain. Try something like example.com." };
+    return { error: "Please enter a domain, such as example.com." };
   }
   ascii = ascii.toLowerCase();
   if (ascii.startsWith("www.") && ascii.split(".").length >= 3) {
@@ -196,7 +233,7 @@ function parseDomain(raw) {
   const labelRe = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
   for (const label of labels) {
     if (!label || label.length > 63 || !labelRe.test(label)) {
-      return { error: "That does not look like a valid domain. Check the spelling and try again." };
+      return { error: "Please enter a domain, such as example.com." };
     }
   }
   const tld = labels[labels.length - 1];
@@ -650,7 +687,7 @@ function dkimFixSteps(dkim) {
   }
   steps.push("Microsoft 365: open the Microsoft 365 admin center, go to Settings, then Domains, select the domain, and open DKIM. Turn on signing and publish the two CNAME records Microsoft shows, usually selector1 and selector2.");
   steps.push("Google Workspace: open the Google Admin console, go to Apps, Google Workspace, Gmail, then Authenticate email. Generate a DKIM key and publish the TXT record Google shows at the selector host, often google._domainkey.yourdomain.");
-  steps.push("After the DNS records are published, turn signing on in the mail service and send a message to confirm the signature is present.");
+  steps.push("After the DNS records are published, turn signing on in the mail service and send an email to confirm the signature is present.");
   return steps;
 }
 
@@ -748,6 +785,8 @@ function send(res, status, body) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
+  res.setHeader("CDN-Cache-Control", "no-store");
+  res.setHeader("Vercel-CDN-Cache-Control", "no-store");
   res.end(JSON.stringify(body));
 }
 
@@ -766,7 +805,7 @@ async function handler(req, res) {
   if (!human) {
     send(res, 403, {
       ok: false,
-      error: "We could not complete this check from this browser. Please try again from the check page.",
+      error: "We couldn't complete this check from this browser. Refresh the page and try again. If you use an ad or script blocker, allow this page.",
     });
     return;
   }
@@ -790,11 +829,6 @@ async function handler(req, res) {
   }
 
   const ip = clientIp(req);
-  console.warn("spoofing-check ip headers", {
-    forwarded: Boolean(req.headers["x-forwarded-for"]),
-    realIp: Boolean(req.headers["x-real-ip"]),
-    vercelForwarded: Boolean(req.headers["x-vercel-forwarded-for"]),
-  });
   if (!(await allowDailyCheck(ip))) {
     send(res, 429, {
       ok: false,

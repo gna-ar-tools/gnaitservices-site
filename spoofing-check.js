@@ -49,8 +49,11 @@
     }
     value = value.replace(/^https?:\/\//i, "").replace(/\/+$/, "").replace(/\.$/, "");
     if (!value) return { error: "Enter a domain or an email address." };
-    if (/[\/\s?#]/.test(value) || value.indexOf("://") !== -1) {
+    if (value.indexOf("/") !== -1 || value.indexOf("://") !== -1 || /^[a-z0-9.-]+\.[a-z]{2,}[?#]/i.test(value)) {
       return { error: "Please enter a domain only, such as example.com, without a path or extra URL parts." };
+    }
+    if (/\s/.test(value)) {
+      return { error: "Please enter a domain, such as example.com." };
     }
     if (value.indexOf(":") !== -1 || isIpv4(value)) {
       return { error: "Please enter a domain name, not an IP address." };
@@ -59,7 +62,7 @@
     try {
       ascii = new URL("http://" + value).hostname;
     } catch (_) {
-      return { error: "That does not look like a valid domain. Try something like example.com." };
+      return { error: "Please enter a domain, such as example.com." };
     }
     if (ascii.indexOf("www.") === 0 && ascii.split(".").length >= 3) {
       ascii = ascii.slice(4);
@@ -77,7 +80,7 @@
     var labelRe = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
     for (var i = 0; i < labels.length; i += 1) {
       if (!labels[i] || labels[i].length > 63 || !labelRe.test(labels[i])) {
-        return { error: "That does not look like a valid domain. Check the spelling and try again." };
+        return { error: "Please enter a domain, such as example.com." };
       }
     }
     var tld = labels[labels.length - 1];
@@ -188,12 +191,18 @@
         limitMsg.hidden = false;
         return;
       }
+      if (response.status === 403) {
+        throw new Error(data.error || "We couldn't complete this check from this browser. Refresh the page and try again. If you use an ad or script blocker, allow this page.");
+      }
       if (!response.ok || !data.ok) {
         throw new Error(data.error || "We could not complete this check just now. Please try again in a minute.");
       }
       showResult(data);
     } catch (ex) {
-      err.textContent = ex.message || "We could not complete this check just now. Please try again in a minute.";
+      var blocked = !ex || !ex.message || /failed to fetch|networkerror|load failed|botid|script/i.test(ex.message);
+      err.textContent = blocked
+        ? "If you use an ad or script blocker, allow this page and try again."
+        : ex.message;
     } finally {
       button.disabled = false;
       button.textContent = "Check this domain";
