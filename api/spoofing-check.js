@@ -88,7 +88,15 @@ async function cacheSet(key, value, ttlSeconds) {
 
 async function allowDailyCheck(ip) {
   const key = "spoof:day:" + utcDayKey() + ":" + ip;
-  const current = Number((await cacheGet(key)) || 0);
+  const cached = await cacheGet(key);
+  const current = Number(cached || 0);
+  const ipTag = require("crypto").createHash("sha256").update(String(ip || "")).digest("hex").slice(0, 8);
+  console.warn("spoofing-check limit", {
+    hasIp: Boolean(ip && ip !== "unknown"),
+    ipTag,
+    cachedType: cached == null ? "miss" : typeof cached,
+    current: Number.isFinite(current) ? current : "nan",
+  });
   if (current >= DAILY_LIMIT) return false;
   await cacheSet(key, current + 1, secondsUntilUtcMidnight());
   return true;
@@ -782,6 +790,11 @@ async function handler(req, res) {
   }
 
   const ip = clientIp(req);
+  console.warn("spoofing-check ip headers", {
+    forwarded: Boolean(req.headers["x-forwarded-for"]),
+    realIp: Boolean(req.headers["x-real-ip"]),
+    vercelForwarded: Boolean(req.headers["x-vercel-forwarded-for"]),
+  });
   if (!(await allowDailyCheck(ip))) {
     send(res, 429, {
       ok: false,
